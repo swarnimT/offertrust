@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -54,6 +54,10 @@ class Offer(Base):
     """Employment offer record with verification status and document fingerprint."""
 
     __tablename__ = "offers"
+    __table_args__ = (
+        Index("ix_offers_candidate_status", "candidate_id", "candidate_status"),
+        Index("ix_offers_verification_company_role", "verification_status", "company_name", "role_title"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     offer_code: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
@@ -107,6 +111,7 @@ class AuditLog(Base):
     """Immutable audit trail entry for actions performed on an offer."""
 
     __tablename__ = "audit_logs"
+    __table_args__ = (Index("ix_audit_logs_timestamp", "timestamp"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     offer_id: Mapped[int] = mapped_column(
@@ -131,6 +136,7 @@ class FraudReport(Base):
     """Fraud or misrepresentation report filed against a user for an offer."""
 
     __tablename__ = "fraud_reports"
+    __table_args__ = (Index("ix_fraud_reports_status_created", "status", "created_at"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     offer_id: Mapped[int] = mapped_column(

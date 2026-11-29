@@ -2,7 +2,7 @@
 
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -109,12 +109,17 @@ def submit_fraud_report(
 
 @router.get("/reports")
 def list_fraud_reports(
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     current_user: User = Depends(require_role(["admin"])),
     db: Session = Depends(get_db),
 ) -> list[dict]:
-    """Return all fraud reports for Admin review."""
+    """Return paginated fraud reports for Admin review."""
     reports = db.scalars(
-        select(FraudReport).order_by(FraudReport.created_at.desc(), FraudReport.id.desc())
+        select(FraudReport)
+        .order_by(FraudReport.created_at.desc(), FraudReport.id.desc())
+        .limit(limit)
+        .offset(offset)
     ).all()
     return [_serialize_report(report) for report in reports]
 

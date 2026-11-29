@@ -7,6 +7,9 @@
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-md focus:bg-indigo-600 focus:text-white focus:font-semibold focus:outline-none focus:ring-2 focus:ring-white">
+    Skip to main content
+  </a>
   <header class="bg-slate-900 text-white border-b border-slate-800">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3">
@@ -33,7 +36,7 @@
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+  <main id="main-content" tabindex="-1" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 focus:outline-none">
     <!-- Global Alert Banner -->
     <div id="alert-banner" role="status" aria-live="polite" class="hidden rounded-lg p-4 border text-sm font-medium"></div>
 
@@ -46,16 +49,16 @@
         </div>
 
         <div class="flex gap-2 border-b border-slate-200 pb-3" role="tablist" aria-label="Authentication Mode">
-          <button id="show-login-tab" type="button" role="tab" aria-selected="true" class="px-4 py-2 rounded-md text-sm font-semibold bg-slate-900 text-white focus:outline-none focus:ring-2 focus:ring-indigo-600">
+          <button id="show-login-tab" type="button" role="tab" aria-selected="true" aria-controls="login-form" class="px-4 py-2 rounded-md text-sm font-semibold bg-slate-900 text-white focus:outline-none focus:ring-2 focus:ring-indigo-600">
             Login
           </button>
-          <button id="show-register-tab" type="button" role="tab" aria-selected="false" class="px-4 py-2 rounded-md text-sm font-semibold bg-slate-100 text-slate-900 hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600">
+          <button id="show-register-tab" type="button" role="tab" aria-selected="false" aria-controls="register-form" class="px-4 py-2 rounded-md text-sm font-semibold bg-slate-100 text-slate-900 hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600">
             Register
           </button>
         </div>
 
         <!-- Login Form -->
-        <form id="login-form" class="space-y-4">
+        <form id="login-form" role="tabpanel" aria-labelledby="show-login-tab" class="space-y-4">
           <div>
             <label for="login-email" class="block text-sm font-medium text-slate-900 mb-1">Email address</label>
             <input id="login-email" name="email" type="email" required autocomplete="email" class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="you@company.com" />
@@ -70,7 +73,7 @@
         </form>
 
         <!-- Register Form -->
-        <form id="register-form" class="hidden space-y-4">
+        <form id="register-form" role="tabpanel" aria-labelledby="show-register-tab" class="hidden space-y-4">
           <div>
             <label for="reg-name" class="block text-sm font-medium text-slate-900 mb-1">Full Name</label>
             <input id="reg-name" name="name" type="text" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="Alex Rivera" />
@@ -298,6 +301,7 @@
         </div>
         <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <caption class="sr-only">Immutable Audit Trail</caption>
             <thead class="bg-slate-900 text-white">
               <tr>
                 <th scope="col" class="px-3 py-2.5 text-left font-semibold">Timestamp</th>
@@ -344,6 +348,7 @@
         </div>
         <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <caption class="sr-only">Anonymized Compensation Benchmarks</caption>
             <thead class="bg-slate-900 text-white">
               <tr>
                 <th scope="col" class="px-4 py-2.5 text-left font-semibold">Company</th>
@@ -362,7 +367,7 @@
   </main>
 
   <!-- Native Accessible Fraud Report Modal -->
-  <dialog id="fraud-modal" aria-labelledby="fraud-modal-title" class="rounded-xl bg-white text-slate-900 p-6 max-w-lg w-full shadow-xl border border-slate-200 backdrop:bg-slate-900/60">
+  <dialog id="fraud-modal" aria-modal="true" aria-labelledby="fraud-modal-title" class="rounded-xl bg-white text-slate-900 p-6 max-w-lg w-full shadow-xl border border-slate-200 backdrop:bg-slate-900/60">
     <form id="fraud-report-form" class="space-y-4">
       <div class="flex items-center justify-between">
         <h3 id="fraud-modal-title" class="text-lg font-bold text-slate-900">Report Suspected Fraud</h3>

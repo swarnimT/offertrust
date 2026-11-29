@@ -1,10 +1,12 @@
 """FastAPI application entrypoint for OfferTrust."""
 
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -17,7 +19,7 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Initialize database schema and seed demo data on application startup."""
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
@@ -35,6 +37,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -43,10 +46,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 @app.middleware("http")
-async def security_headers_middleware(request: Request, call_next) -> Response:
+async def security_headers_middleware(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+) -> Response:
     """Attach hardening headers to every HTTP response."""
-    response: Response = await call_next(request)
+    response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-XSS-Protection"] = "1; mode=block"
@@ -63,13 +70,13 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR, check_dir=False), name="s
 
 
 @app.get("/health", tags=["Health"])
-def health_check() -> dict:
-    """Return service health status for Cloud Run readiness checks."""
+def health_check() -> dict[str, str]:
+    """Return service health status for Cloud Run and Render readiness checks."""
     return {"status": "ok"}
 
 
 @app.get("/", include_in_schema=False)
-def serve_frontend():
+def serve_frontend() -> Response:
     """Serve the single-page frontend application."""
     index_path = STATIC_DIR / "index.html"
     if not index_path.exists():

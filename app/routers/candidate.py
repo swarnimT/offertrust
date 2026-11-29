@@ -4,20 +4,26 @@ import hashlib
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func, or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import require_role
 from app.database import get_db
 from app.models import Offer, User
-from app.routers import generate_offer_code, record_audit_log, serialize_offer
+from app.routers import (
+    generate_offer_code,
+    has_duplicate_offer,
+    record_audit_log,
+    serialize_offer,
+)
 
 router = APIRouter(prefix="/api/candidate", tags=["Candidate"])
 
 ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg"}
 MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
+UPLOAD_CHUNK_SIZE = 64 * 1024  # 64 KB
 
 
 class CandidateStatusUpdate(BaseModel):
@@ -36,6 +42,39 @@ class ConsentUpdate(BaseModel):
     consent_to_share_comp: Optional[bool] = None
 
 
+async def _validate_and_hash_upload(file: UploadFile) -> tuple[str, str]:
+    """Stream-validate an uploaded document's extension, size, and SHA-256 hash."""
+    original_name = file.filename or "offer_document"
+    ext = Path(original_name).suffix.lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only .pdf, .png, and .jpg files are supported",
+        )
+
+    hasher = hashlib.sha256()
+    total_bytes = 0
+    while True:
+        chunk = await file.read(UPLOAD_CHUNK_SIZE)
+        if not chunk:
+            break
+        total_bytes += len(chunk)
+        if total_bytes > MAX_FILE_SIZE_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="File size exceeds the 5MB limit",
+            )
+        hasher.update(chunk)
+
+    if total_bytes == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file is empty",
+        )
+
+    return Path(original_name).name, hasher.hexdigest()
+
+
 @router.post("/offers/upload", status_code=status.HTTP_201_CREATED)
 async def upload_offer(
     company_name: str = Form(..., min_length=1, max_length=255),
@@ -48,43 +87,17 @@ async def upload_offer(
     db: Session = Depends(get_db),
 ) -> dict:
     """Upload an offer document, compute SHA-256 hash, and detect duplicates."""
-    original_name = file.filename or "offer_document"
-    ext = Path(original_name).suffix.lower()
-    if ext not in ALLOWED_EXTENSIONS:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only .pdf, .png, and .jpg files are supported",
-        )
-
-    content = await file.read()
-    if not content:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Uploaded file is empty",
-        )
-    if len(content) > MAX_FILE_SIZE_BYTES:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="File size exceeds the 5MB limit",
-        )
-
-    document_hash = hashlib.sha256(content).hexdigest()
+    safe_file_name, document_hash = await _validate_and_hash_upload(file)
     clean_company = company_name.strip()
     clean_role = role_title.strip()
 
-    duplicate_match = db.scalar(
-        select(Offer.id).where(
-            or_(
-                Offer.document_hash == document_hash,
-                (
-                    (Offer.candidate_id == current_user.id)
-                    & (func.lower(Offer.company_name) == clean_company.lower())
-                    & (func.lower(Offer.role_title) == clean_role.lower())
-                ),
-            )
-        )
+    is_duplicate = has_duplicate_offer(
+        db=db,
+        candidate_id=current_user.id,
+        company_name=clean_company,
+        role_title=clean_role,
+        document_hash=document_hash,
     )
-    is_duplicate = duplicate_match is not None
 
     offer = Offer(
         offer_code=generate_offer_code(db),
@@ -98,31 +111,26 @@ async def upload_offer(
         candidate_status="Offered",
         verification_status="Pending Verification",
         document_hash=document_hash,
-        file_name=Path(original_name).name,
+        file_name=safe_file_name,
         is_duplicate=is_duplicate,
     )
     db.add(offer)
     db.flush()
 
-    if is_duplicate:
-        record_audit_log(
-            db=db,
-            offer_id=offer.id,
-            actor_id=current_user.id,
-            action="DUPLICATE_OFFER_DETECTED",
-            details=(
-                f"Duplicate offer flagged on upload of {offer.file_name} "
-                f"(hash {document_hash[:12]}...) for {clean_company} - {clean_role}."
-            ),
-        )
-    else:
-        record_audit_log(
-            db=db,
-            offer_id=offer.id,
-            actor_id=current_user.id,
-            action="OFFER_UPLOADED",
-            details=f"Candidate uploaded {offer.file_name} for {clean_company} - {clean_role}.",
-        )
+    action = "DUPLICATE_OFFER_DETECTED" if is_duplicate else "OFFER_UPLOADED"
+    details = (
+        f"Duplicate offer flagged on upload of {offer.file_name} "
+        f"(hash {document_hash[:12]}...) for {clean_company} - {clean_role}."
+        if is_duplicate
+        else f"Candidate uploaded {offer.file_name} for {clean_company} - {clean_role}."
+    )
+    record_audit_log(
+        db=db,
+        offer_id=offer.id,
+        actor_id=current_user.id,
+        action=action,
+        details=details,
+    )
 
     db.commit()
     db.refresh(offer)
@@ -131,14 +139,18 @@ async def upload_offer(
 
 @router.get("/offers")
 def list_candidate_offers(
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     current_user: User = Depends(require_role(["candidate"])),
     db: Session = Depends(get_db),
 ) -> list[dict]:
-    """Return all offers belonging to the logged-in candidate."""
+    """Return paginated offers belonging to the logged-in candidate."""
     offers = db.scalars(
         select(Offer)
         .where(Offer.candidate_id == current_user.id)
         .order_by(Offer.created_at.desc())
+        .limit(limit)
+        .offset(offset)
     ).all()
     return [serialize_offer(offer) for offer in offers]
 

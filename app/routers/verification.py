@@ -1,6 +1,6 @@
 """Verification, anonymized transparency dashboard, and audit-log endpoints."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -33,8 +33,12 @@ def verify_offer_code(offer_code: str, db: Session = Depends(get_db)) -> dict:
 
 
 @router.get("/transparency/dashboard")
-def get_transparency_dashboard(db: Session = Depends(get_db)) -> list[dict]:
-    """Return anonymized compensation aggregates for all Verified offers."""
+def get_transparency_dashboard(
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    """Return paginated anonymized compensation aggregates for all Verified offers."""
     rows = db.execute(
         select(
             Offer.company_name,
@@ -47,6 +51,8 @@ def get_transparency_dashboard(db: Session = Depends(get_db)) -> list[dict]:
         .where(Offer.verification_status == "Verified")
         .group_by(Offer.company_name, Offer.role_title)
         .order_by(Offer.company_name.asc(), Offer.role_title.asc())
+        .limit(limit)
+        .offset(offset)
     ).all()
 
     return [
@@ -64,15 +70,19 @@ def get_transparency_dashboard(db: Session = Depends(get_db)) -> list[dict]:
 
 @router.get("/audit-logs")
 def get_audit_logs(
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
     current_user: User = Depends(require_role(["admin", "hr"])),
     db: Session = Depends(get_db),
 ) -> list[dict]:
-    """Return the immutable audit trail for Admin and HR users."""
+    """Return the paginated immutable audit trail for Admin and HR users."""
     rows = db.execute(
         select(AuditLog, Offer.offer_code, User.email, User.role)
         .join(Offer, AuditLog.offer_id == Offer.id)
         .join(User, AuditLog.actor_id == User.id)
         .order_by(AuditLog.timestamp.desc(), AuditLog.id.desc())
+        .limit(limit)
+        .offset(offset)
     ).all()
 
     return [

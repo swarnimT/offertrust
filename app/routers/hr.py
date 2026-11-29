@@ -5,13 +5,18 @@ from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import require_role
 from app.database import get_db
 from app.models import Offer, User
-from app.routers import generate_offer_code, record_audit_log, serialize_offer
+from app.routers import (
+    generate_offer_code,
+    has_duplicate_offer,
+    record_audit_log,
+    serialize_offer,
+)
 
 router = APIRouter(prefix="/api/hr", tags=["HR"])
 
@@ -70,12 +75,11 @@ def issue_official_offer(
     )
     document_hash = hashlib.sha256(metadata_blob.encode("utf-8")).hexdigest()
 
-    duplicate_match = db.scalar(
-        select(Offer.id).where(
-            (Offer.candidate_id == candidate.id)
-            & (func.lower(Offer.company_name) == company_name.lower())
-            & (func.lower(Offer.role_title) == clean_role.lower())
-        )
+    is_duplicate = has_duplicate_offer(
+        db=db,
+        candidate_id=candidate.id,
+        company_name=company_name,
+        role_title=clean_role,
     )
 
     offer = Offer(
@@ -91,7 +95,7 @@ def issue_official_offer(
         verification_status="Verified",
         document_hash=document_hash,
         file_name=f"{offer_code.lower()}_official.pdf",
-        is_duplicate=duplicate_match is not None,
+        is_duplicate=is_duplicate,
     )
     db.add(offer)
     db.flush()
@@ -114,15 +118,19 @@ def issue_official_offer(
 
 @router.get("/offers/pending")
 def list_pending_offers(
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     current_user: User = Depends(require_role(["hr"])),
     db: Session = Depends(get_db),
 ) -> list[dict]:
-    """List all candidate-uploaded offers awaiting HR verification."""
+    """List paginated candidate-uploaded offers awaiting HR verification."""
     rows = db.execute(
         select(Offer, User.name, User.email)
         .join(User, Offer.candidate_id == User.id)
         .where(Offer.verification_status == "Pending Verification")
         .order_by(Offer.created_at.desc())
+        .limit(limit)
+        .offset(offset)
     ).all()
 
     results = []

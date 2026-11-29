@@ -1,22 +1,43 @@
 """Shared helper utilities for OfferTrust API routers."""
 
 import secrets
-from typing import Any
+from typing import Any, Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import AuditLog, Offer
 
 
-def generate_offer_code(db: Session) -> str:
+def generate_offer_code(db: Session, max_attempts: int = 20) -> str:
     """Generate a unique OfferTrust code in the format OT-2026-XXXX."""
-    while True:
+    for _ in range(max_attempts):
         suffix = f"{secrets.randbelow(9000) + 1000}"
         code = f"OT-2026-{suffix}"
-        exists = db.scalar(select(Offer.id).where(Offer.offer_code == code))
-        if exists is None:
+        if db.scalar(select(Offer.id).where(Offer.offer_code == code)) is None:
             return code
+    return f"OT-2026-{secrets.token_hex(3).upper()}"
+
+
+def has_duplicate_offer(
+    db: Session,
+    candidate_id: int,
+    company_name: str,
+    role_title: str,
+    document_hash: Optional[str] = None,
+) -> bool:
+    """Check whether an offer already exists for the same hash or candidate/company/role."""
+    identity_match = (
+        (Offer.candidate_id == candidate_id)
+        & (func.lower(Offer.company_name) == company_name.lower())
+        & (func.lower(Offer.role_title) == role_title.lower())
+    )
+    condition = (
+        or_(Offer.document_hash == document_hash, identity_match)
+        if document_hash is not None
+        else identity_match
+    )
+    return db.scalar(select(Offer.id).where(condition).limit(1)) is not None
 
 
 def record_audit_log(

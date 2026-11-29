@@ -19,6 +19,12 @@ const els = {
   fraudModal: document.getElementById("fraud-modal"),
 };
 
+const currencyFormatter = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 0,
+});
+
 function showAlert(message, type = "info") {
   const styles = {
     success: "bg-emerald-50 text-emerald-900 border-emerald-300",
@@ -26,6 +32,7 @@ function showAlert(message, type = "info") {
     warning: "bg-amber-50 text-amber-900 border-amber-300",
     info: "bg-indigo-50 text-indigo-900 border-indigo-300",
   };
+  els.alertBanner.setAttribute("role", type === "error" || type === "warning" ? "alert" : "status");
   els.alertBanner.className = `rounded-lg p-4 border text-sm font-medium ${styles[type] || styles.info}`;
   els.alertBanner.textContent = message;
   els.alertBanner.classList.remove("hidden");
@@ -37,11 +44,33 @@ function clearAlert() {
 }
 
 function formatCurrency(amount) {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(Number(amount || 0));
+  return currencyFormatter.format(Number(amount || 0));
+}
+
+function createBadge(text, colorClass) {
+  const span = document.createElement("span");
+  span.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${colorClass}`;
+  span.textContent = text;
+  return span;
+}
+
+function renderEmptyState(container, message) {
+  container.textContent = "";
+  const p = document.createElement("p");
+  p.className = "text-sm text-slate-600";
+  p.textContent = message;
+  container.appendChild(p);
+}
+
+function createTableRow(cells) {
+  const tr = document.createElement("tr");
+  cells.forEach(({ text, className }) => {
+    const td = document.createElement("td");
+    td.className = className;
+    td.textContent = text;
+    tr.appendChild(td);
+  });
+  return tr;
 }
 
 async function apiFetch(url, options = {}) {
@@ -75,9 +104,15 @@ function clearSession() {
 function updateNavButtons() {
   document.querySelectorAll(".nav-tab-btn").forEach((btn) => {
     const isActive = btn.dataset.tab === state.activeTab;
-    btn.className = isActive
-      ? "nav-tab-btn px-3 py-2 rounded-md text-sm font-medium bg-indigo-600 text-white focus:outline-none focus:ring-2 focus:ring-indigo-400"
-      : "nav-tab-btn px-3 py-2 rounded-md text-sm font-medium bg-slate-800 text-slate-100 hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400";
+    if (isActive) {
+      btn.setAttribute("aria-current", "page");
+      btn.className =
+        "nav-tab-btn px-3 py-2 rounded-md text-sm font-medium bg-indigo-600 text-white focus:outline-none focus:ring-2 focus:ring-indigo-400";
+    } else {
+      btn.removeAttribute("aria-current");
+      btn.className =
+        "nav-tab-btn px-3 py-2 rounded-md text-sm font-medium bg-slate-800 text-slate-100 hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400";
+    }
   });
 }
 
@@ -126,38 +161,36 @@ function renderApp() {
 
 /* ---------- AUTHENTICATION ---------- */
 
-document.getElementById("show-login-tab").addEventListener("click", () => {
-  document.getElementById("login-form").classList.remove("hidden");
-  document.getElementById("register-form").classList.add("hidden");
-  document.getElementById("show-login-tab").setAttribute("aria-selected", "true");
-  document.getElementById("show-register-tab").setAttribute("aria-selected", "false");
-  document.getElementById("show-login-tab").className =
-    "px-4 py-2 rounded-md text-sm font-semibold bg-slate-900 text-white focus:outline-none focus:ring-2 focus:ring-indigo-600";
-  document.getElementById("show-register-tab").className =
-    "px-4 py-2 rounded-md text-sm font-semibold bg-slate-100 text-slate-900 hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600";
-});
+function setAuthMode(mode) {
+  const isLogin = mode === "login";
+  const loginForm = document.getElementById("login-form");
+  const regForm = document.getElementById("register-form");
+  const loginTab = document.getElementById("show-login-tab");
+  const regTab = document.getElementById("show-register-tab");
 
-document.getElementById("show-register-tab").addEventListener("click", () => {
-  document.getElementById("register-form").classList.remove("hidden");
-  document.getElementById("login-form").classList.add("hidden");
-  document.getElementById("show-register-tab").setAttribute("aria-selected", "true");
-  document.getElementById("show-login-tab").setAttribute("aria-selected", "false");
-  document.getElementById("show-register-tab").className =
+  loginForm.classList.toggle("hidden", !isLogin);
+  regForm.classList.toggle("hidden", isLogin);
+  loginTab.setAttribute("aria-selected", String(isLogin));
+  regTab.setAttribute("aria-selected", String(!isLogin));
+
+  const activeCls =
     "px-4 py-2 rounded-md text-sm font-semibold bg-slate-900 text-white focus:outline-none focus:ring-2 focus:ring-indigo-600";
-  document.getElementById("show-login-tab").className =
+  const inactiveCls =
     "px-4 py-2 rounded-md text-sm font-semibold bg-slate-100 text-slate-900 hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600";
-});
+
+  loginTab.className = isLogin ? activeCls : inactiveCls;
+  regTab.className = isLogin ? inactiveCls : activeCls;
+}
+
+document.getElementById("show-login-tab").addEventListener("click", () => setAuthMode("login"));
+document.getElementById("show-register-tab").addEventListener("click", () => setAuthMode("register"));
 
 document.getElementById("reg-role").addEventListener("change", (e) => {
   const companyWrap = document.getElementById("reg-company-wrap");
   const companyInput = document.getElementById("reg-company");
-  if (e.target.value === "hr") {
-    companyWrap.classList.remove("hidden");
-    companyInput.required = true;
-  } else {
-    companyWrap.classList.add("hidden");
-    companyInput.required = false;
-  }
+  const isHr = e.target.value === "hr";
+  companyWrap.classList.toggle("hidden", !isHr);
+  companyInput.required = isHr;
 });
 
 async function performLogin(email, password) {
@@ -275,11 +308,10 @@ document.getElementById("upload-offer-form").addEventListener("submit", async (e
   const warningEl = document.getElementById("upload-duplicate-warning");
   warningEl.classList.add("hidden");
 
-  const formData = new FormData(e.target);
   try {
     const offer = await apiFetch("/api/candidate/offers/upload", {
       method: "POST",
-      body: formData,
+      body: new FormData(e.target),
     });
     if (offer.is_duplicate) {
       warningEl.classList.remove("hidden");
@@ -294,11 +326,95 @@ document.getElementById("upload-offer-form").addEventListener("submit", async (e
   }
 });
 
-function createBadge(text, colorClass) {
-  const span = document.createElement("span");
-  span.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${colorClass}`;
-  span.textContent = text;
-  return span;
+function createCandidateOfferCard(offer) {
+  const card = document.createElement("article");
+  card.className =
+    "rounded-lg border border-slate-200 bg-slate-50 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4";
+
+  const info = document.createElement("div");
+  info.className = "space-y-1";
+
+  const titleRow = document.createElement("div");
+  titleRow.className = "flex flex-wrap items-center gap-2";
+  const title = document.createElement("h4");
+  title.className = "font-bold text-slate-900";
+  title.textContent = `${offer.company_name} — ${offer.role_title}`;
+  titleRow.appendChild(title);
+  titleRow.appendChild(createBadge(offer.offer_code, "bg-slate-900 text-white"));
+
+  const badgeColors = {
+    Verified: "bg-emerald-100 text-emerald-900",
+    Rejected: "bg-rose-100 text-rose-900",
+  };
+  titleRow.appendChild(
+    createBadge(offer.verification_status, badgeColors[offer.verification_status] || "bg-amber-100 text-amber-900")
+  );
+  if (offer.is_duplicate) {
+    titleRow.appendChild(createBadge("Duplicate Flagged", "bg-rose-700 text-white"));
+  }
+
+  const comp = document.createElement("p");
+  comp.className = "text-sm text-slate-700";
+  comp.textContent = `CTC: ${formatCurrency(offer.ctc)} (Fixed: ${formatCurrency(offer.fixed_pay)}, Variable: ${formatCurrency(offer.variable_pay)})`;
+
+  const meta = document.createElement("p");
+  meta.className = "text-xs text-slate-600 font-mono";
+  meta.textContent = `File: ${offer.file_name} | SHA-256: ${offer.document_hash.slice(0, 16)}...`;
+
+  info.appendChild(titleRow);
+  info.appendChild(comp);
+  info.appendChild(meta);
+
+  const controls = document.createElement("div");
+  controls.className = "flex flex-wrap items-center gap-3";
+
+  const selectId = `candidate-status-${offer.id}`;
+  const label = document.createElement("label");
+  label.setAttribute("for", selectId);
+  label.className = "text-xs font-semibold text-slate-900";
+  label.textContent = "Status:";
+
+  const select = document.createElement("select");
+  select.id = selectId;
+  select.className =
+    "rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600";
+  ["Offered", "Accepted", "Declined", "Withdrawn", "Joined"].forEach((st) => {
+    const opt = document.createElement("option");
+    opt.value = st;
+    opt.textContent = st;
+    opt.selected = offer.candidate_status === st;
+    select.appendChild(opt);
+  });
+
+  select.addEventListener("change", async () => {
+    clearAlert();
+    try {
+      await apiFetch(`/api/candidate/offers/${offer.id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ candidate_status: select.value }),
+      });
+      showAlert(`Updated ${offer.offer_code} status to ${select.value}.`, "success");
+    } catch (err) {
+      showAlert(err.message, "error");
+      loadCandidateOffers();
+    }
+  });
+
+  const reportBtn = document.createElement("button");
+  reportBtn.type = "button";
+  reportBtn.className =
+    "px-3 py-1.5 rounded-md bg-rose-700 text-white text-xs font-semibold hover:bg-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-500";
+  reportBtn.textContent = "Report Fraud";
+  reportBtn.addEventListener("click", () => openFraudModal(offer.id));
+
+  controls.appendChild(label);
+  controls.appendChild(select);
+  controls.appendChild(reportBtn);
+
+  card.appendChild(info);
+  card.appendChild(controls);
+  return card;
 }
 
 async function loadCandidateOffers() {
@@ -306,102 +422,14 @@ async function loadCandidateOffers() {
   container.textContent = "Loading offers...";
   try {
     const offers = await apiFetch("/api/candidate/offers");
-    container.textContent = "";
     if (!offers.length) {
-      const empty = document.createElement("p");
-      empty.className = "text-sm text-slate-600";
-      empty.textContent = "No offers uploaded or issued yet.";
-      container.appendChild(empty);
+      renderEmptyState(container, "No offers uploaded or issued yet.");
       return;
     }
-
-    offers.forEach((offer) => {
-      const card = document.createElement("article");
-      card.className = "rounded-lg border border-slate-200 bg-slate-50 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4";
-
-      const info = document.createElement("div");
-      info.className = "space-y-1";
-
-      const titleRow = document.createElement("div");
-      titleRow.className = "flex flex-wrap items-center gap-2";
-      const title = document.createElement("h4");
-      title.className = "font-bold text-slate-900";
-      title.textContent = `${offer.company_name} — ${offer.role_title}`;
-      titleRow.appendChild(title);
-
-      titleRow.appendChild(createBadge(offer.offer_code, "bg-slate-900 text-white"));
-      const vColor =
-        offer.verification_status === "Verified"
-          ? "bg-emerald-100 text-emerald-900"
-          : offer.verification_status === "Rejected"
-            ? "bg-rose-100 text-rose-900"
-            : "bg-amber-100 text-amber-900";
-      titleRow.appendChild(createBadge(offer.verification_status, vColor));
-      if (offer.is_duplicate) {
-        titleRow.appendChild(createBadge("Duplicate Flagged", "bg-rose-700 text-white"));
-      }
-
-      const comp = document.createElement("p");
-      comp.className = "text-sm text-slate-700";
-      comp.textContent = `CTC: ${formatCurrency(offer.ctc)} (Fixed: ${formatCurrency(offer.fixed_pay)}, Variable: ${formatCurrency(offer.variable_pay)})`;
-
-      const meta = document.createElement("p");
-      meta.className = "text-xs text-slate-600 font-mono";
-      meta.textContent = `File: ${offer.file_name} | SHA-256: ${offer.document_hash.slice(0, 16)}...`;
-
-      info.appendChild(titleRow);
-      info.appendChild(comp);
-      info.appendChild(meta);
-
-      const controls = document.createElement("div");
-      controls.className = "flex flex-wrap items-center gap-3";
-
-      const selectId = `candidate-status-${offer.id}`;
-      const label = document.createElement("label");
-      label.setAttribute("for", selectId);
-      label.className = "text-xs font-semibold text-slate-900";
-      label.textContent = "Status:";
-
-      const select = document.createElement("select");
-      select.id = selectId;
-      select.className = "rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600";
-      ["Offered", "Accepted", "Declined", "Withdrawn", "Joined"].forEach((st) => {
-        const opt = document.createElement("option");
-        opt.value = st;
-        opt.textContent = st;
-        opt.selected = offer.candidate_status === st;
-        select.appendChild(opt);
-      });
-
-      select.addEventListener("change", async () => {
-        clearAlert();
-        try {
-          await apiFetch(`/api/candidate/offers/${offer.id}/status`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ candidate_status: select.value }),
-          });
-          showAlert(`Updated ${offer.offer_code} status to ${select.value}.`, "success");
-        } catch (err) {
-          showAlert(err.message, "error");
-          loadCandidateOffers();
-        }
-      });
-
-      const reportBtn = document.createElement("button");
-      reportBtn.type = "button";
-      reportBtn.className = "px-3 py-1.5 rounded-md bg-rose-700 text-white text-xs font-semibold hover:bg-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-500";
-      reportBtn.textContent = "Report Fraud";
-      reportBtn.addEventListener("click", () => openFraudModal(offer.id));
-
-      controls.appendChild(label);
-      controls.appendChild(select);
-      controls.appendChild(reportBtn);
-
-      card.appendChild(info);
-      card.appendChild(controls);
-      container.appendChild(card);
-    });
+    const fragment = document.createDocumentFragment();
+    offers.forEach((offer) => fragment.appendChild(createCandidateOfferCard(offer)));
+    container.textContent = "";
+    container.appendChild(fragment);
   } catch (err) {
     container.textContent = "";
     showAlert(err.message, "error");
@@ -447,12 +475,12 @@ document.getElementById("hr-check-form").addEventListener("submit", async (e) =>
   try {
     const data = await apiFetch(`/api/hr/candidate-check?email=${encodeURIComponent(email)}`);
     resultBox.classList.remove("hidden");
-    resultBox.textContent = "";
+    const fragment = document.createDocumentFragment();
 
     const summary = document.createElement("p");
     summary.className = "font-semibold text-slate-900";
     summary.textContent = `Candidate: ${data.candidate_email} | Active Offers: ${data.offer_count} (${data.has_other_offers ? "Holds active offers" : "No active offers"})`;
-    resultBox.appendChild(summary);
+    fragment.appendChild(summary);
 
     const consentNote = document.createElement("p");
     consentNote.className = data.consent_to_share_comp
@@ -461,7 +489,7 @@ document.getElementById("hr-check-form").addEventListener("submit", async (e) =>
     consentNote.textContent = data.consent_to_share_comp
       ? "Consent Granted: Verified compensation details are visible below."
       : data.compensation_status || "Compensation hidden by candidate consent";
-    resultBox.appendChild(consentNote);
+    fragment.appendChild(consentNote);
 
     if (data.offers && data.offers.length) {
       const list = document.createElement("ul");
@@ -473,75 +501,82 @@ document.getElementById("hr-check-form").addEventListener("submit", async (e) =>
           : `${o.offer_code} — ${o.company_name} (${o.role_title}) | ${o.candidate_status} | Compensation hidden by candidate consent`;
         list.appendChild(li);
       });
-      resultBox.appendChild(list);
+      fragment.appendChild(list);
     }
+
+    resultBox.textContent = "";
+    resultBox.appendChild(fragment);
   } catch (err) {
     resultBox.classList.add("hidden");
     showAlert(err.message, "error");
   }
 });
 
+function createPendingOfferCard(offer) {
+  const row = document.createElement("article");
+  row.className =
+    "rounded-lg border border-slate-200 bg-slate-50 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4";
+
+  const info = document.createElement("div");
+  info.className = "space-y-1";
+  const h4 = document.createElement("h4");
+  h4.className = "font-bold text-slate-900";
+  h4.textContent = `${offer.offer_code}: ${offer.company_name} — ${offer.role_title}`;
+  const sub = document.createElement("p");
+  sub.className = "text-sm text-slate-700";
+  sub.textContent = `Candidate: ${offer.candidate_name} (${offer.candidate_email}) | CTC: ${formatCurrency(offer.ctc)}`;
+  info.appendChild(h4);
+  info.appendChild(sub);
+  if (offer.is_duplicate) {
+    info.appendChild(createBadge("Duplicate Document/Offer Flagged", "bg-rose-700 text-white"));
+  }
+
+  const actions = document.createElement("div");
+  actions.className = "flex flex-wrap gap-2";
+
+  const verifyBtn = document.createElement("button");
+  verifyBtn.type = "button";
+  verifyBtn.className =
+    "px-3 py-1.5 rounded-md bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500";
+  verifyBtn.textContent = "Verify";
+  verifyBtn.addEventListener("click", () => handleVerifyOffer(offer.id, "Verified"));
+
+  const rejectBtn = document.createElement("button");
+  rejectBtn.type = "button";
+  rejectBtn.className =
+    "px-3 py-1.5 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500";
+  rejectBtn.textContent = "Reject";
+  rejectBtn.addEventListener("click", () => handleVerifyOffer(offer.id, "Rejected"));
+
+  const fraudBtn = document.createElement("button");
+  fraudBtn.type = "button";
+  fraudBtn.className =
+    "px-3 py-1.5 rounded-md bg-rose-700 text-white text-xs font-semibold hover:bg-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-500";
+  fraudBtn.textContent = "Report Fraud";
+  fraudBtn.addEventListener("click", () => openFraudModal(offer.id));
+
+  actions.appendChild(verifyBtn);
+  actions.appendChild(rejectBtn);
+  actions.appendChild(fraudBtn);
+
+  row.appendChild(info);
+  row.appendChild(actions);
+  return row;
+}
+
 async function loadPendingOffers() {
   const container = document.getElementById("hr-pending-container");
   container.textContent = "Loading pending verification queue...";
   try {
     const offers = await apiFetch("/api/hr/offers/pending");
-    container.textContent = "";
     if (!offers.length) {
-      const p = document.createElement("p");
-      p.className = "text-sm text-slate-600";
-      p.textContent = "No offers awaiting verification.";
-      container.appendChild(p);
+      renderEmptyState(container, "No offers awaiting verification.");
       return;
     }
-
-    offers.forEach((offer) => {
-      const row = document.createElement("article");
-      row.className = "rounded-lg border border-slate-200 bg-slate-50 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4";
-
-      const info = document.createElement("div");
-      info.className = "space-y-1";
-      const h4 = document.createElement("h4");
-      h4.className = "font-bold text-slate-900";
-      h4.textContent = `${offer.offer_code}: ${offer.company_name} — ${offer.role_title}`;
-      const sub = document.createElement("p");
-      sub.className = "text-sm text-slate-700";
-      sub.textContent = `Candidate: ${offer.candidate_name} (${offer.candidate_email}) | CTC: ${formatCurrency(offer.ctc)}`;
-      info.appendChild(h4);
-      info.appendChild(sub);
-      if (offer.is_duplicate) {
-        info.appendChild(createBadge("Duplicate Document/Offer Flagged", "bg-rose-700 text-white"));
-      }
-
-      const actions = document.createElement("div");
-      actions.className = "flex flex-wrap gap-2";
-
-      const verifyBtn = document.createElement("button");
-      verifyBtn.type = "button";
-      verifyBtn.className = "px-3 py-1.5 rounded-md bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500";
-      verifyBtn.textContent = "Verify";
-      verifyBtn.addEventListener("click", () => handleVerifyOffer(offer.id, "Verified"));
-
-      const rejectBtn = document.createElement("button");
-      rejectBtn.type = "button";
-      rejectBtn.className = "px-3 py-1.5 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500";
-      rejectBtn.textContent = "Reject";
-      rejectBtn.addEventListener("click", () => handleVerifyOffer(offer.id, "Rejected"));
-
-      const fraudBtn = document.createElement("button");
-      fraudBtn.type = "button";
-      fraudBtn.className = "px-3 py-1.5 rounded-md bg-rose-700 text-white text-xs font-semibold hover:bg-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-500";
-      fraudBtn.textContent = "Report Fraud";
-      fraudBtn.addEventListener("click", () => openFraudModal(offer.id));
-
-      actions.appendChild(verifyBtn);
-      actions.appendChild(rejectBtn);
-      actions.appendChild(fraudBtn);
-
-      row.appendChild(info);
-      row.appendChild(actions);
-      container.appendChild(row);
-    });
+    const fragment = document.createDocumentFragment();
+    offers.forEach((offer) => fragment.appendChild(createPendingOfferCard(offer)));
+    container.textContent = "";
+    container.appendChild(fragment);
   } catch (err) {
     container.textContent = "";
     showAlert(err.message, "error");
@@ -595,6 +630,7 @@ async function loadTransparencyDashboard() {
   tbody.textContent = "";
   try {
     const rows = await apiFetch("/api/transparency/dashboard");
+    const fragment = document.createDocumentFragment();
     if (!rows.length) {
       const tr = document.createElement("tr");
       const td = document.createElement("td");
@@ -602,28 +638,22 @@ async function loadTransparencyDashboard() {
       td.className = "px-4 py-4 text-center text-slate-600";
       td.textContent = "No verified offers available yet.";
       tr.appendChild(td);
-      tbody.appendChild(tr);
-      return;
-    }
-
-    rows.forEach((row) => {
-      const tr = document.createElement("tr");
-      const cells = [
-        { text: row.company_name, align: "text-left font-medium" },
-        { text: row.role_title, align: "text-left" },
-        { text: formatCurrency(row.avg_ctc), align: "text-right font-semibold" },
-        { text: formatCurrency(row.min_ctc), align: "text-right" },
-        { text: formatCurrency(row.max_ctc), align: "text-right" },
-        { text: String(row.offer_count), align: "text-right font-semibold" },
-      ];
-      cells.forEach((c) => {
-        const td = document.createElement("td");
-        td.className = `px-4 py-2.5 ${c.align}`;
-        td.textContent = c.text;
-        tr.appendChild(td);
+      fragment.appendChild(tr);
+    } else {
+      rows.forEach((row) => {
+        fragment.appendChild(
+          createTableRow([
+            { text: row.company_name, className: "px-4 py-2.5 text-left font-medium" },
+            { text: row.role_title, className: "px-4 py-2.5 text-left" },
+            { text: formatCurrency(row.avg_ctc), className: "px-4 py-2.5 text-right font-semibold" },
+            { text: formatCurrency(row.min_ctc), className: "px-4 py-2.5 text-right" },
+            { text: formatCurrency(row.max_ctc), className: "px-4 py-2.5 text-right" },
+            { text: String(row.offer_count), className: "px-4 py-2.5 text-right font-semibold" },
+          ])
+        );
       });
-      tbody.appendChild(tr);
-    });
+    }
+    tbody.appendChild(fragment);
   } catch (err) {
     showAlert(err.message, "error");
   }
@@ -633,89 +663,93 @@ document.getElementById("refresh-transparency-btn").addEventListener("click", lo
 
 /* ---------- ADMIN & FRAUD VIEW ---------- */
 
+function createFraudReportCard(rep) {
+  const card = document.createElement("article");
+  card.className = "rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-3";
+
+  const header = document.createElement("div");
+  header.className = "flex flex-wrap items-center justify-between gap-2";
+  const h4 = document.createElement("h4");
+  h4.className = "font-bold text-slate-900";
+  h4.textContent = `Report #${rep.id} (Offer #${rep.offer_id}) — ${rep.reason}`;
+  header.appendChild(h4);
+  header.appendChild(createBadge(rep.status, "bg-slate-900 text-white"));
+
+  const ev = document.createElement("p");
+  ev.className = "text-sm text-slate-700";
+  ev.textContent = `Evidence: ${rep.evidence_text}`;
+
+  card.appendChild(header);
+  card.appendChild(ev);
+
+  if (rep.appeal_text) {
+    const appeal = document.createElement("p");
+    appeal.className =
+      "text-sm font-medium text-indigo-900 bg-indigo-50 p-2 rounded border border-indigo-200";
+    appeal.textContent = `User Appeal: ${rep.appeal_text}`;
+    card.appendChild(appeal);
+  }
+
+  if (rep.admin_decision_reason) {
+    const dec = document.createElement("p");
+    dec.className = "text-xs text-slate-700";
+    dec.textContent = `Admin Decision Reason: ${rep.admin_decision_reason}`;
+    card.appendChild(dec);
+  }
+
+  const actionBar = document.createElement("div");
+  actionBar.className = "flex flex-wrap items-end gap-3 pt-2 border-t border-slate-200";
+
+  const reasonWrap = document.createElement("div");
+  reasonWrap.className = "flex-1 min-w-[220px]";
+  const reasonInputId = `admin-reason-${rep.id}`;
+  const reasonLabel = document.createElement("label");
+  reasonLabel.setAttribute("for", reasonInputId);
+  reasonLabel.className = "block text-xs font-semibold text-slate-900 mb-1";
+  reasonLabel.textContent = "Mandatory Decision Reason";
+  const reasonInput = document.createElement("input");
+  reasonInput.id = reasonInputId;
+  reasonInput.type = "text";
+  reasonInput.placeholder = "Enter justification for Blacklist or Dismiss...";
+  reasonInput.className =
+    "w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600";
+  reasonWrap.appendChild(reasonLabel);
+  reasonWrap.appendChild(reasonInput);
+
+  const blacklistBtn = document.createElement("button");
+  blacklistBtn.type = "button";
+  blacklistBtn.className =
+    "px-3 py-1.5 rounded-md bg-rose-700 text-white text-xs font-semibold hover:bg-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-500";
+  blacklistBtn.textContent = "Blacklist";
+  blacklistBtn.addEventListener("click", () => reviewFraudReport(rep.id, "Blacklisted", reasonInput.value));
+
+  const dismissBtn = document.createElement("button");
+  dismissBtn.type = "button";
+  dismissBtn.className =
+    "px-3 py-1.5 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500";
+  dismissBtn.textContent = "Dismiss";
+  dismissBtn.addEventListener("click", () => reviewFraudReport(rep.id, "Dismissed", reasonInput.value));
+
+  actionBar.appendChild(reasonWrap);
+  actionBar.appendChild(blacklistBtn);
+  actionBar.appendChild(dismissBtn);
+  card.appendChild(actionBar);
+  return card;
+}
+
 async function loadFraudReports() {
   const container = document.getElementById("admin-fraud-container");
   container.textContent = "Loading fraud reports...";
   try {
     const reports = await apiFetch("/api/fraud/reports");
-    container.textContent = "";
     if (!reports.length) {
-      const p = document.createElement("p");
-      p.className = "text-sm text-slate-600";
-      p.textContent = "No fraud reports filed.";
-      container.appendChild(p);
+      renderEmptyState(container, "No fraud reports filed.");
       return;
     }
-
-    reports.forEach((rep) => {
-      const card = document.createElement("article");
-      card.className = "rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-3";
-
-      const header = document.createElement("div");
-      header.className = "flex flex-wrap items-center justify-between gap-2";
-      const h4 = document.createElement("h4");
-      h4.className = "font-bold text-slate-900";
-      h4.textContent = `Report #${rep.id} (Offer #${rep.offer_id}) — ${rep.reason}`;
-      header.appendChild(h4);
-      header.appendChild(createBadge(rep.status, "bg-slate-900 text-white"));
-
-      const ev = document.createElement("p");
-      ev.className = "text-sm text-slate-700";
-      ev.textContent = `Evidence: ${rep.evidence_text}`;
-
-      card.appendChild(header);
-      card.appendChild(ev);
-
-      if (rep.appeal_text) {
-        const appeal = document.createElement("p");
-        appeal.className = "text-sm font-medium text-indigo-900 bg-indigo-50 p-2 rounded border border-indigo-200";
-        appeal.textContent = `User Appeal: ${rep.appeal_text}`;
-        card.appendChild(appeal);
-      }
-
-      if (rep.admin_decision_reason) {
-        const dec = document.createElement("p");
-        dec.className = "text-xs text-slate-700";
-        dec.textContent = `Admin Decision Reason: ${rep.admin_decision_reason}`;
-        card.appendChild(dec);
-      }
-
-      const actionBar = document.createElement("div");
-      actionBar.className = "flex flex-wrap items-end gap-3 pt-2 border-t border-slate-200";
-
-      const reasonWrap = document.createElement("div");
-      reasonWrap.className = "flex-1 min-w-[220px]";
-      const reasonInputId = `admin-reason-${rep.id}`;
-      const reasonLabel = document.createElement("label");
-      reasonLabel.setAttribute("for", reasonInputId);
-      reasonLabel.className = "block text-xs font-semibold text-slate-900 mb-1";
-      reasonLabel.textContent = "Mandatory Decision Reason";
-      const reasonInput = document.createElement("input");
-      reasonInput.id = reasonInputId;
-      reasonInput.type = "text";
-      reasonInput.placeholder = "Enter justification for Blacklist or Dismiss...";
-      reasonInput.className = "w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600";
-      reasonWrap.appendChild(reasonLabel);
-      reasonWrap.appendChild(reasonInput);
-
-      const blacklistBtn = document.createElement("button");
-      blacklistBtn.type = "button";
-      blacklistBtn.className = "px-3 py-1.5 rounded-md bg-rose-700 text-white text-xs font-semibold hover:bg-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-500";
-      blacklistBtn.textContent = "Blacklist";
-      blacklistBtn.addEventListener("click", () => reviewFraudReport(rep.id, "Blacklisted", reasonInput.value));
-
-      const dismissBtn = document.createElement("button");
-      dismissBtn.type = "button";
-      dismissBtn.className = "px-3 py-1.5 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500";
-      dismissBtn.textContent = "Dismiss";
-      dismissBtn.addEventListener("click", () => reviewFraudReport(rep.id, "Dismissed", reasonInput.value));
-
-      actionBar.appendChild(reasonWrap);
-      actionBar.appendChild(blacklistBtn);
-      actionBar.appendChild(dismissBtn);
-      card.appendChild(actionBar);
-      container.appendChild(card);
-    });
+    const fragment = document.createDocumentFragment();
+    reports.forEach((rep) => fragment.appendChild(createFraudReportCard(rep)));
+    container.textContent = "";
+    container.appendChild(fragment);
   } catch (err) {
     container.textContent = "";
     showAlert(err.message, "error");
@@ -750,6 +784,7 @@ async function loadAuditLogs() {
   tbody.textContent = "";
   try {
     const logs = await apiFetch("/api/audit-logs");
+    const fragment = document.createDocumentFragment();
     if (!logs.length) {
       const tr = document.createElement("tr");
       const td = document.createElement("td");
@@ -757,27 +792,21 @@ async function loadAuditLogs() {
       td.className = "px-3 py-4 text-center text-slate-600";
       td.textContent = "No audit logs recorded yet.";
       tr.appendChild(td);
-      tbody.appendChild(tr);
-      return;
-    }
-
-    logs.forEach((log) => {
-      const tr = document.createElement("tr");
-      const cells = [
-        new Date(log.timestamp).toLocaleString(),
-        log.offer_code,
-        `${log.actor_email} (${log.actor_role})`,
-        log.action,
-        log.details,
-      ];
-      cells.forEach((text, idx) => {
-        const td = document.createElement("td");
-        td.className = idx === 3 ? "px-3 py-2 font-semibold text-slate-900" : "px-3 py-2 text-slate-800";
-        td.textContent = text;
-        tr.appendChild(td);
+      fragment.appendChild(tr);
+    } else {
+      logs.forEach((log) => {
+        fragment.appendChild(
+          createTableRow([
+            { text: new Date(log.timestamp).toLocaleString(), className: "px-3 py-2 text-slate-800" },
+            { text: log.offer_code, className: "px-3 py-2 text-slate-800" },
+            { text: `${log.actor_email} (${log.actor_role})`, className: "px-3 py-2 text-slate-800" },
+            { text: log.action, className: "px-3 py-2 font-semibold text-slate-900" },
+            { text: log.details, className: "px-3 py-2 text-slate-800" },
+          ])
+        );
       });
-      tbody.appendChild(tr);
-    });
+    }
+    tbody.appendChild(fragment);
   } catch (err) {
     showAlert(err.message, "error");
   }
