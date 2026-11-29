@@ -16,14 +16,16 @@ from app.models import (
     UserRole,
     VerificationStatus,
 )
-from app.routers import (
+from app.routers.verification import invalidate_transparency_cache
+from app.schemas import IssueOfferRequest, VerifyOfferRequest
+from app.services import (
     generate_offer_code,
+    get_candidate_by_email_or_404,
+    get_offer_or_404,
     has_duplicate_offer,
     record_audit_log,
     serialize_offer,
 )
-from app.routers.verification import invalidate_transparency_cache
-from app.schemas import IssueOfferRequest, VerifyOfferRequest
 
 router = APIRouter(prefix="/api/hr", tags=["HR"])
 
@@ -41,13 +43,7 @@ def issue_official_offer(
     db: Session = Depends(get_db),
 ) -> dict:
     """Issue an official verified offer directly to a candidate's email."""
-    candidate_email = payload.candidate_email.strip().lower()
-    candidate = db.scalar(select(User).where(User.email == candidate_email))
-    if candidate is None or candidate.role != UserRole.CANDIDATE.value:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Candidate account not found for the provided email",
-        )
+    candidate = get_candidate_by_email_or_404(db, payload.candidate_email)
 
     company_name = (payload.company_name or current_user.company_name or "").strip()
     if not company_name:
@@ -140,9 +136,7 @@ def verify_or_reject_offer(
     db: Session = Depends(get_db),
 ) -> dict:
     """Allow HR to mark a candidate-uploaded offer as Verified or Rejected."""
-    offer = db.get(Offer, offer_id)
-    if offer is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Offer not found")
+    offer = get_offer_or_404(db, offer_id)
 
     offer.verification_status = payload.verification_status.value
     offer.hr_id = current_user.id
@@ -174,13 +168,7 @@ def check_candidate_offers(
     db: Session = Depends(get_db),
 ) -> dict:
     """Check if a candidate holds active offers while strictly enforcing compensation consent."""
-    candidate_email = email.strip().lower()
-    candidate = db.scalar(select(User).where(User.email == candidate_email))
-    if candidate is None or candidate.role != UserRole.CANDIDATE.value:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Candidate not found",
-        )
+    candidate = get_candidate_by_email_or_404(db, email)
 
     active_offers = db.scalars(
         select(Offer)

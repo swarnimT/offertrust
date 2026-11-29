@@ -6,27 +6,11 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, require_role
 from app.database import get_db
-from app.models import AuditAction, FraudReport, FraudStatus, Offer, User, UserRole
-from app.routers import record_audit_log
+from app.models import AuditAction, FraudReport, FraudStatus, User, UserRole
 from app.schemas import FraudAppealRequest, FraudReportCreate, FraudReviewRequest
+from app.services import get_offer_or_404, record_audit_log, serialize_fraud_report
 
 router = APIRouter(prefix="/api/fraud", tags=["Fraud & Governance"])
-
-
-def _serialize_report(report: FraudReport) -> dict:
-    """Serialize a FraudReport ORM instance."""
-    return {
-        "id": report.id,
-        "offer_id": report.offer_id,
-        "reporter_id": report.reporter_id,
-        "target_user_id": report.target_user_id,
-        "reason": report.reason,
-        "evidence_text": report.evidence_text,
-        "status": report.status,
-        "admin_decision_reason": report.admin_decision_reason,
-        "appeal_text": report.appeal_text,
-        "created_at": report.created_at.isoformat(),
-    }
 
 
 @router.post("/report", status_code=status.HTTP_201_CREATED)
@@ -36,9 +20,7 @@ def submit_fraud_report(
     db: Session = Depends(get_db),
 ) -> dict:
     """Allow any authenticated user to report a suspected fake or misleading offer."""
-    offer = db.get(Offer, payload.offer_id)
-    if offer is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Offer not found")
+    offer = get_offer_or_404(db, payload.offer_id)
 
     if payload.target_user_id is not None:
         target_user = db.get(User, payload.target_user_id)
@@ -74,7 +56,7 @@ def submit_fraud_report(
 
     db.commit()
     db.refresh(report)
-    return _serialize_report(report)
+    return serialize_fraud_report(report)
 
 
 @router.get("/reports")
@@ -91,7 +73,7 @@ def list_fraud_reports(
         .limit(limit)
         .offset(offset)
     ).all()
-    return [_serialize_report(report) for report in reports]
+    return [serialize_fraud_report(report) for report in reports]
 
 
 @router.patch("/reports/{report_id}/review")
@@ -136,7 +118,7 @@ def review_fraud_report(
 
     db.commit()
     db.refresh(report)
-    return _serialize_report(report)
+    return serialize_fraud_report(report)
 
 
 @router.post("/reports/{report_id}/appeal")
@@ -176,4 +158,4 @@ def appeal_fraud_report(
 
     db.commit()
     db.refresh(report)
-    return _serialize_report(report)
+    return serialize_fraud_report(report)

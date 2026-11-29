@@ -11,13 +11,14 @@ from sqlalchemy.orm import Session
 from app.auth import require_role
 from app.database import get_db
 from app.models import AuditAction, CandidateStatus, Offer, User, UserRole, VerificationStatus
-from app.routers import (
+from app.schemas import CandidateStatusUpdate, ConsentUpdate
+from app.services import (
     generate_offer_code,
+    get_offer_or_404,
     has_duplicate_offer,
     record_audit_log,
     serialize_offer,
 )
-from app.schemas import CandidateStatusUpdate, ConsentUpdate
 
 router = APIRouter(prefix="/api/candidate", tags=["Candidate"])
 
@@ -148,9 +149,7 @@ def update_candidate_offer_status(
     db: Session = Depends(get_db),
 ) -> dict:
     """Update the candidate's status for one of their own offers."""
-    offer = db.get(Offer, offer_id)
-    if offer is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Offer not found")
+    offer = get_offer_or_404(db, offer_id)
     if offer.candidate_id != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
