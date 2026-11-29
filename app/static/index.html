@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OfferTrust — Transparent &amp; Verified Recruitment Offer Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+  <header class="bg-slate-900 text-white border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="h-9 w-9 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white" aria-hidden="true">OT</div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white">OfferTrust</h1>
+          <p class="text-xs text-slate-300">Transparent &amp; Verified Recruitment Offer Portal</p>
+        </div>
+      </div>
+
+      <nav id="main-nav" aria-label="Primary Navigation" class="hidden flex-wrap items-center gap-2">
+        <button type="button" data-tab="workspace" class="nav-tab-btn px-3 py-2 rounded-md text-sm font-medium bg-indigo-600 text-white focus:outline-none focus:ring-2 focus:ring-indigo-400">
+          Workspace
+        </button>
+        <button type="button" data-tab="transparency" class="nav-tab-btn px-3 py-2 rounded-md text-sm font-medium bg-slate-800 text-slate-100 hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+          Transparency &amp; Verification
+        </button>
+        <div class="h-5 w-px bg-slate-700 mx-1" aria-hidden="true"></div>
+        <span id="user-badge" class="text-xs font-medium bg-slate-800 text-slate-100 px-3 py-1.5 rounded-full border border-slate-700"></span>
+        <button id="logout-btn" type="button" class="px-3 py-2 rounded-md text-sm font-medium bg-rose-700 text-white hover:bg-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-400">
+          Log Out
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <!-- Global Alert Banner -->
+    <div id="alert-banner" role="status" aria-live="polite" class="hidden rounded-lg p-4 border text-sm font-medium"></div>
+
+    <!-- AUTH VIEW -->
+    <section id="auth-section" aria-labelledby="auth-heading" class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
+      <div class="bg-white text-slate-900 rounded-xl shadow-sm border border-slate-200 p-6 space-y-6">
+        <div>
+          <h2 id="auth-heading" class="text-xl font-bold text-slate-900">Sign in to OfferTrust</h2>
+          <p class="text-sm text-slate-600 mt-1">Use your credentials or launch an instant demo role.</p>
+        </div>
+
+        <div class="flex gap-2 border-b border-slate-200 pb-3" role="tablist" aria-label="Authentication Mode">
+          <button id="show-login-tab" type="button" role="tab" aria-selected="true" class="px-4 py-2 rounded-md text-sm font-semibold bg-slate-900 text-white focus:outline-none focus:ring-2 focus:ring-indigo-600">
+            Login
+          </button>
+          <button id="show-register-tab" type="button" role="tab" aria-selected="false" class="px-4 py-2 rounded-md text-sm font-semibold bg-slate-100 text-slate-900 hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600">
+            Register
+          </button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form" class="space-y-4">
+          <div>
+            <label for="login-email" class="block text-sm font-medium text-slate-900 mb-1">Email address</label>
+            <input id="login-email" name="email" type="email" required autocomplete="email" class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="you@company.com" />
+          </div>
+          <div>
+            <label for="login-password" class="block text-sm font-medium text-slate-900 mb-1">Password</label>
+            <input id="login-password" name="password" type="password" required autocomplete="current-password" class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="••••••••" />
+          </div>
+          <button type="submit" class="w-full py-2.5 px-4 rounded-md bg-slate-900 text-white font-semibold hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2">
+            Sign In
+          </button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="register-form" class="hidden space-y-4">
+          <div>
+            <label for="reg-name" class="block text-sm font-medium text-slate-900 mb-1">Full Name</label>
+            <input id="reg-name" name="name" type="text" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="Alex Rivera" />
+          </div>
+          <div>
+            <label for="reg-email" class="block text-sm font-medium text-slate-900 mb-1">Email address</label>
+            <input id="reg-email" name="email" type="email" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="alex@example.com" />
+          </div>
+          <div>
+            <label for="reg-password" class="block text-sm font-medium text-slate-900 mb-1">Password (min 6 chars)</label>
+            <input id="reg-password" name="password" type="password" minlength="6" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" />
+          </div>
+          <div>
+            <label for="reg-role" class="block text-sm font-medium text-slate-900 mb-1">Account Role</label>
+            <select id="reg-role" name="role" class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600">
+              <option value="candidate">Candidate</option>
+              <option value="hr">HR Representative</option>
+            </select>
+          </div>
+          <div id="reg-company-wrap" class="hidden">
+            <label for="reg-company" class="block text-sm font-medium text-slate-900 mb-1">Company Name</label>
+            <input id="reg-company" name="company_name" type="text" class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="Acme Corp" />
+          </div>
+          <button type="submit" class="w-full py-2.5 px-4 rounded-md bg-indigo-700 text-white font-semibold hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2">
+            Create Account
+          </button>
+        </form>
+      </div>
+
+      <!-- One-Click Demo Logins -->
+      <div class="bg-slate-900 text-white rounded-xl shadow-sm p-6 flex flex-col justify-between space-y-6">
+        <div class="space-y-2">
+          <h3 class="text-lg font-bold text-white">One-Click Demo Access</h3>
+          <p class="text-sm text-slate-300">
+            Jump straight into any persona using pre-seeded demo data (<code class="text-indigo-300">Password123!</code>).
+          </p>
+        </div>
+
+        <div class="space-y-3">
+          <button type="button" data-demo-email="candidate@demo.com" class="demo-login-btn w-full text-left p-4 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+            <span class="block font-semibold text-white">Demo Candidate</span>
+            <span class="block text-xs text-slate-300 mt-0.5">candidate@demo.com — Upload offers, manage consent &amp; status</span>
+          </button>
+
+          <button type="button" data-demo-email="hr@demo.com" class="demo-login-btn w-full text-left p-4 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+            <span class="block font-semibold text-white">Demo HR</span>
+            <span class="block text-xs text-slate-300 mt-0.5">hr@demo.com — Issue offers, verify queue &amp; consent-gated check</span>
+          </button>
+
+          <button type="button" data-demo-email="admin@demo.com" class="demo-login-btn w-full text-left p-4 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+            <span class="block font-semibold text-white">Demo Admin</span>
+            <span class="block text-xs text-slate-300 mt-0.5">admin@demo.com — Review fraud reports, blacklist &amp; audit logs</span>
+          </button>
+        </div>
+
+        <p class="text-xs text-slate-400 border-t border-slate-800 pt-4">
+          All actions are recorded to an immutable audit trail with SHA-256 document fingerprinting.
+        </p>
+      </div>
+    </section>
+
+    <!-- CANDIDATE VIEW -->
+    <section id="candidate-section" aria-labelledby="candidate-heading" class="hidden space-y-6">
+      <div class="bg-white text-slate-900 rounded-xl border border-slate-200 p-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 id="candidate-heading" class="text-xl font-bold text-slate-900">Candidate Offer Wallet</h2>
+          <p class="text-sm text-slate-600">Upload offer letters, track verification, and control compensation privacy.</p>
+        </div>
+
+        <div class="flex items-center gap-3 bg-slate-100 px-4 py-3 rounded-lg border border-slate-200">
+          <input id="consent-toggle" type="checkbox" role="switch" aria-checked="false" class="h-5 w-5 rounded border-slate-400 text-indigo-600 focus:ring-2 focus:ring-indigo-600" />
+          <label for="consent-toggle" class="text-sm font-semibold text-slate-900 cursor-pointer">
+            Allow HR to view my verified compensation
+          </label>
+          <span id="consent-status-pill" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-900 text-white">Private</span>
+        </div>
+      </div>
+
+      <!-- Upload Offer Form -->
+      <div class="bg-white text-slate-900 rounded-xl border border-slate-200 p-6">
+        <h3 class="text-lg font-bold text-slate-900 mb-4">Upload Offer Letter</h3>
+        <form id="upload-offer-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div>
+            <label for="up-company" class="block text-sm font-medium text-slate-900 mb-1">Company Name</label>
+            <input id="up-company" name="company_name" type="text" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="e.g. Stripe" />
+          </div>
+          <div>
+            <label for="up-role" class="block text-sm font-medium text-slate-900 mb-1">Role Title</label>
+            <input id="up-role" name="role_title" type="text" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="e.g. Software Engineer" />
+          </div>
+          <div>
+            <label for="up-ctc" class="block text-sm font-medium text-slate-900 mb-1">Total CTC</label>
+            <input id="up-ctc" name="ctc" type="number" step="0.01" min="1" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="3000000" />
+          </div>
+          <div>
+            <label for="up-fixed" class="block text-sm font-medium text-slate-900 mb-1">Fixed Pay</label>
+            <input id="up-fixed" name="fixed_pay" type="number" step="0.01" min="0" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="2500000" />
+          </div>
+          <div>
+            <label for="up-variable" class="block text-sm font-medium text-slate-900 mb-1">Variable Pay</label>
+            <input id="up-variable" name="variable_pay" type="number" step="0.01" min="0" value="0" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" />
+          </div>
+          <div>
+            <label for="up-file" class="block text-sm font-medium text-slate-900 mb-1">Offer Document (.pdf, .png, .jpg, max 5MB)</label>
+            <input id="up-file" name="file" type="file" accept=".pdf,.png,.jpg" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-3 flex items-center justify-between pt-2">
+            <span id="upload-duplicate-warning" class="hidden text-xs font-bold px-3 py-1.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">
+              Warning: Duplicate offer detected and logged!
+            </span>
+            <button type="submit" class="ml-auto px-5 py-2.5 rounded-md bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2">
+              Upload &amp; Hash Offer
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Candidate Offers List -->
+      <div class="bg-white text-slate-900 rounded-xl border border-slate-200 p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-bold text-slate-900">My Offers</h3>
+          <button id="refresh-candidate-offers" type="button" class="px-3 py-1.5 rounded-md bg-slate-100 text-slate-900 text-sm font-medium hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600">
+            Refresh
+          </button>
+        </div>
+        <div id="candidate-offers-container" class="space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- HR VIEW -->
+    <section id="hr-section" aria-labelledby="hr-heading" class="hidden space-y-6">
+      <div class="bg-white text-slate-900 rounded-xl border border-slate-200 p-6">
+        <h2 id="hr-heading" class="text-xl font-bold text-slate-900">HR Recruitment &amp; Verification Console</h2>
+        <p class="text-sm text-slate-600">Issue verified offers, review candidate uploads, and run consent-gated offer checks.</p>
+      </div>
+
+      <!-- Issue Official Offer -->
+      <div class="bg-white text-slate-900 rounded-xl border border-slate-200 p-6">
+        <h3 class="text-lg font-bold text-slate-900 mb-4">Issue Official Verified Offer</h3>
+        <form id="hr-issue-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div>
+            <label for="hr-candidate-email" class="block text-sm font-medium text-slate-900 mb-1">Candidate Email</label>
+            <input id="hr-candidate-email" name="candidate_email" type="email" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="candidate@demo.com" />
+          </div>
+          <div>
+            <label for="hr-company" class="block text-sm font-medium text-slate-900 mb-1">Company Name</label>
+            <input id="hr-company" name="company_name" type="text" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="Apex Cloud Systems" />
+          </div>
+          <div>
+            <label for="hr-role" class="block text-sm font-medium text-slate-900 mb-1">Role Title</label>
+            <input id="hr-role" name="role_title" type="text" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="Senior Engineer" />
+          </div>
+          <div>
+            <label for="hr-ctc" class="block text-sm font-medium text-slate-900 mb-1">Total CTC</label>
+            <input id="hr-ctc" name="ctc" type="number" step="0.01" min="1" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" />
+          </div>
+          <div>
+            <label for="hr-fixed" class="block text-sm font-medium text-slate-900 mb-1">Fixed Pay</label>
+            <input id="hr-fixed" name="fixed_pay" type="number" step="0.01" min="0" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" />
+          </div>
+          <div>
+            <label for="hr-variable" class="block text-sm font-medium text-slate-900 mb-1">Variable Pay</label>
+            <input id="hr-variable" name="variable_pay" type="number" step="0.01" min="0" value="0" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-3 flex justify-end pt-2">
+            <button type="submit" class="px-5 py-2.5 rounded-md bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2">
+              Issue Official Offer
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Candidate Offer Checker -->
+      <div class="bg-white text-slate-900 rounded-xl border border-slate-200 p-6 space-y-4">
+        <h3 class="text-lg font-bold text-slate-900">Candidate Offer Checker (Consent-Gated)</h3>
+        <form id="hr-check-form" class="flex flex-wrap items-end gap-3">
+          <div class="flex-1 min-w-[240px]">
+            <label for="hr-check-email" class="block text-sm font-medium text-slate-900 mb-1">Candidate Email</label>
+            <input id="hr-check-email" type="email" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="candidate@demo.com" />
+          </div>
+          <button type="submit" class="px-5 py-2 rounded-md bg-indigo-700 text-white text-sm font-semibold hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2">
+            Check Candidate Offers
+          </button>
+        </form>
+        <div id="hr-check-result" class="hidden rounded-lg border border-slate-200 bg-slate-50 p-4"></div>
+      </div>
+
+      <!-- Pending Verification Queue -->
+      <div class="bg-white text-slate-900 rounded-xl border border-slate-200 p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-bold text-slate-900">Pending Verification Queue</h3>
+          <button id="refresh-pending-btn" type="button" class="px-3 py-1.5 rounded-md bg-slate-100 text-slate-900 text-sm font-medium hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600">
+            Refresh Queue
+          </button>
+        </div>
+        <div id="hr-pending-container" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ADMIN & FRAUD VIEW -->
+    <section id="admin-section" aria-labelledby="admin-heading" class="hidden space-y-6">
+      <div class="bg-white text-slate-900 rounded-xl border border-slate-200 p-6">
+        <h2 id="admin-heading" class="text-xl font-bold text-slate-900">Admin Trust, Fraud &amp; Governance</h2>
+        <p class="text-sm text-slate-600">Review fraud reports, enforce blacklists with mandatory justification, and inspect the audit trail.</p>
+      </div>
+
+      <!-- Fraud Reports Table -->
+      <div class="bg-white text-slate-900 rounded-xl border border-slate-200 p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-bold text-slate-900">Fraud Reports</h3>
+          <button id="refresh-fraud-btn" type="button" class="px-3 py-1.5 rounded-md bg-slate-100 text-slate-900 text-sm font-medium hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600">
+            Refresh Reports
+          </button>
+        </div>
+        <div id="admin-fraud-container" class="space-y-4"></div>
+      </div>
+
+      <!-- Audit Trail Viewer -->
+      <div class="bg-white text-slate-900 rounded-xl border border-slate-200 p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-bold text-slate-900">Immutable Audit Trail</h3>
+          <button id="refresh-audit-btn" type="button" class="px-3 py-1.5 rounded-md bg-slate-100 text-slate-900 text-sm font-medium hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600">
+            Refresh Logs
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-900 text-white">
+              <tr>
+                <th scope="col" class="px-3 py-2.5 text-left font-semibold">Timestamp</th>
+                <th scope="col" class="px-3 py-2.5 text-left font-semibold">Offer Code</th>
+                <th scope="col" class="px-3 py-2.5 text-left font-semibold">Actor</th>
+                <th scope="col" class="px-3 py-2.5 text-left font-semibold">Action</th>
+                <th scope="col" class="px-3 py-2.5 text-left font-semibold">Details</th>
+              </tr>
+            </thead>
+            <tbody id="audit-logs-tbody" class="divide-y divide-slate-200 bg-white text-slate-900"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TRANSPARENCY & VERIFICATION TAB -->
+    <section id="transparency-section" aria-labelledby="transparency-heading" class="hidden space-y-6">
+      <div class="bg-white text-slate-900 rounded-xl border border-slate-200 p-6 space-y-4">
+        <div>
+          <h2 id="transparency-heading" class="text-xl font-bold text-slate-900">Offer Code Verifier</h2>
+          <p class="text-sm text-slate-600">Verify any OfferTrust code without exposing candidate PII.</p>
+        </div>
+        <form id="verify-code-form" class="flex flex-wrap items-end gap-3">
+          <div class="flex-1 min-w-[240px]">
+            <label for="verify-code-input" class="block text-sm font-medium text-slate-900 mb-1">Offer Code</label>
+            <input id="verify-code-input" type="text" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="OT-2026-1001" />
+          </div>
+          <button type="submit" class="px-5 py-2 rounded-md bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2">
+            Verify Offer Code
+          </button>
+        </form>
+        <div id="verify-code-result" class="hidden rounded-lg border border-slate-200 bg-slate-50 p-4"></div>
+      </div>
+
+      <div class="bg-white text-slate-900 rounded-xl border border-slate-200 p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">Anonymized Compensation Benchmarks</h3>
+            <p class="text-sm text-slate-600">Aggregated across all Verified offers with zero candidate PII.</p>
+          </div>
+          <button id="refresh-transparency-btn" type="button" class="px-3 py-1.5 rounded-md bg-slate-100 text-slate-900 text-sm font-medium hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600">
+            Refresh
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-900 text-white">
+              <tr>
+                <th scope="col" class="px-4 py-2.5 text-left font-semibold">Company</th>
+                <th scope="col" class="px-4 py-2.5 text-left font-semibold">Role Title</th>
+                <th scope="col" class="px-4 py-2.5 text-right font-semibold">Avg CTC</th>
+                <th scope="col" class="px-4 py-2.5 text-right font-semibold">Min CTC</th>
+                <th scope="col" class="px-4 py-2.5 text-right font-semibold">Max CTC</th>
+                <th scope="col" class="px-4 py-2.5 text-right font-semibold">Verified Offers</th>
+              </tr>
+            </thead>
+            <tbody id="transparency-tbody" class="divide-y divide-slate-200 bg-white text-slate-900"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Native Accessible Fraud Report Modal -->
+  <dialog id="fraud-modal" aria-labelledby="fraud-modal-title" class="rounded-xl bg-white text-slate-900 p-6 max-w-lg w-full shadow-xl border border-slate-200 backdrop:bg-slate-900/60">
+    <form id="fraud-report-form" class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="fraud-modal-title" class="text-lg font-bold text-slate-900">Report Suspected Fraud</h3>
+        <button id="close-fraud-modal" type="button" aria-label="Close fraud report dialog" class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-900 hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600">
+          Close
+        </button>
+      </div>
+      <input id="fraud-offer-id" type="hidden" />
+      <div>
+        <label for="fraud-reason" class="block text-sm font-medium text-slate-900 mb-1">Reason</label>
+        <input id="fraud-reason" type="text" required minlength="3" class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="e.g. Forged signature or altered CTC" />
+      </div>
+      <div>
+        <label for="fraud-evidence" class="block text-sm font-medium text-slate-900 mb-1">Evidence Details</label>
+        <textarea id="fraud-evidence" rows="3" required minlength="3" class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600" placeholder="Describe the discrepancy or supporting evidence..."></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="cancel-fraud-modal" type="button" class="px-4 py-2 rounded-md bg-slate-100 text-slate-900 text-sm font-medium hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600">
+          Cancel
+        </button>
+        <button type="submit" class="px-4 py-2 rounded-md bg-rose-700 text-white text-sm font-semibold hover:bg-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-500">
+          Submit Fraud Report
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
