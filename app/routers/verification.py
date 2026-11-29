@@ -1,4 +1,6 @@
-"""Verification, anonymized transparency dashboard, and audit-log endpoints."""
+"""Verification, anonymized transparency dashboard with TTL cache, and audit-log endpoints."""
+
+import time
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
@@ -6,9 +8,17 @@ from sqlalchemy.orm import Session
 
 from app.auth import require_role
 from app.database import get_db
-from app.models import AuditLog, Offer, User
+from app.models import AuditLog, Offer, User, UserRole, VerificationStatus
 
 router = APIRouter(prefix="/api", tags=["Verification & Transparency"])
+
+CACHE_TTL_SECONDS = 30.0
+_TRANSPARENCY_CACHE: dict[tuple[int, int], tuple[float, list[dict]]] = {}
+
+
+def invalidate_transparency_cache() -> None:
+    """Clear the cached transparency dashboard aggregates after offer state changes."""
+    _TRANSPARENCY_CACHE.clear()
 
 
 @router.get("/verify/{offer_code}")
@@ -38,7 +48,13 @@ def get_transparency_dashboard(
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ) -> list[dict]:
-    """Return paginated anonymized compensation aggregates for all Verified offers."""
+    """Return cached anonymized compensation aggregates for all Verified offers."""
+    cache_key = (limit, offset)
+    now = time.monotonic()
+    cached = _TRANSPARENCY_CACHE.get(cache_key)
+    if cached is not None and (now - cached[0]) < CACHE_TTL_SECONDS:
+        return cached[1]
+
     rows = db.execute(
         select(
             Offer.company_name,
@@ -48,14 +64,14 @@ def get_transparency_dashboard(
             func.max(Offer.ctc).label("max_ctc"),
             func.count(Offer.id).label("offer_count"),
         )
-        .where(Offer.verification_status == "Verified")
+        .where(Offer.verification_status == VerificationStatus.VERIFIED.value)
         .group_by(Offer.company_name, Offer.role_title)
         .order_by(Offer.company_name.asc(), Offer.role_title.asc())
         .limit(limit)
         .offset(offset)
     ).all()
 
-    return [
+    result = [
         {
             "company_name": row.company_name,
             "role_title": row.role_title,
@@ -66,13 +82,15 @@ def get_transparency_dashboard(
         }
         for row in rows
     ]
+    _TRANSPARENCY_CACHE[cache_key] = (now, result)
+    return result
 
 
 @router.get("/audit-logs")
 def get_audit_logs(
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
-    current_user: User = Depends(require_role(["admin", "hr"])),
+    current_user: User = Depends(require_role([UserRole.ADMIN.value, UserRole.HR.value])),
     db: Session = Depends(get_db),
 ) -> list[dict]:
     """Return the paginated immutable audit trail for Admin and HR users."""

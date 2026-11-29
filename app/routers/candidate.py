@@ -2,44 +2,28 @@
 
 import hashlib
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
-from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import require_role
 from app.database import get_db
-from app.models import Offer, User
+from app.models import AuditAction, CandidateStatus, Offer, User, UserRole, VerificationStatus
 from app.routers import (
     generate_offer_code,
     has_duplicate_offer,
     record_audit_log,
     serialize_offer,
 )
+from app.schemas import CandidateStatusUpdate, ConsentUpdate
 
 router = APIRouter(prefix="/api/candidate", tags=["Candidate"])
 
 ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg"}
 MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
-UPLOAD_CHUNK_SIZE = 64 * 1024  # 64 KB
-
-
-class CandidateStatusUpdate(BaseModel):
-    """Payload to update a candidate's offer acceptance status."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    candidate_status: Literal["Offered", "Accepted", "Declined", "Withdrawn", "Joined"]
-
-
-class ConsentUpdate(BaseModel):
-    """Optional payload to explicitly set or toggle compensation sharing consent."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    consent_to_share_comp: Optional[bool] = None
+UPLOAD_CHUNK_SIZE = 65536  # 64 KB
 
 
 async def _validate_and_hash_upload(file: UploadFile) -> tuple[str, str]:
@@ -54,10 +38,7 @@ async def _validate_and_hash_upload(file: UploadFile) -> tuple[str, str]:
 
     hasher = hashlib.sha256()
     total_bytes = 0
-    while True:
-        chunk = await file.read(UPLOAD_CHUNK_SIZE)
-        if not chunk:
-            break
+    while chunk := await file.read(UPLOAD_CHUNK_SIZE):
         total_bytes += len(chunk)
         if total_bytes > MAX_FILE_SIZE_BYTES:
             raise HTTPException(
@@ -83,7 +64,7 @@ async def upload_offer(
     fixed_pay: float = Form(..., ge=0),
     variable_pay: float = Form(0.0, ge=0),
     file: UploadFile = File(...),
-    current_user: User = Depends(require_role(["candidate"])),
+    current_user: User = Depends(require_role([UserRole.CANDIDATE.value])),
     db: Session = Depends(get_db),
 ) -> dict:
     """Upload an offer document, compute SHA-256 hash, and detect duplicates."""
@@ -108,8 +89,8 @@ async def upload_offer(
         ctc=ctc,
         fixed_pay=fixed_pay,
         variable_pay=variable_pay,
-        candidate_status="Offered",
-        verification_status="Pending Verification",
+        candidate_status=CandidateStatus.OFFERED.value,
+        verification_status=VerificationStatus.PENDING.value,
         document_hash=document_hash,
         file_name=safe_file_name,
         is_duplicate=is_duplicate,
@@ -117,7 +98,11 @@ async def upload_offer(
     db.add(offer)
     db.flush()
 
-    action = "DUPLICATE_OFFER_DETECTED" if is_duplicate else "OFFER_UPLOADED"
+    action = (
+        AuditAction.DUPLICATE_OFFER_DETECTED.value
+        if is_duplicate
+        else AuditAction.OFFER_UPLOADED.value
+    )
     details = (
         f"Duplicate offer flagged on upload of {offer.file_name} "
         f"(hash {document_hash[:12]}...) for {clean_company} - {clean_role}."
@@ -141,7 +126,7 @@ async def upload_offer(
 def list_candidate_offers(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
-    current_user: User = Depends(require_role(["candidate"])),
+    current_user: User = Depends(require_role([UserRole.CANDIDATE.value])),
     db: Session = Depends(get_db),
 ) -> list[dict]:
     """Return paginated offers belonging to the logged-in candidate."""
@@ -159,7 +144,7 @@ def list_candidate_offers(
 def update_candidate_offer_status(
     offer_id: int,
     payload: CandidateStatusUpdate,
-    current_user: User = Depends(require_role(["candidate"])),
+    current_user: User = Depends(require_role([UserRole.CANDIDATE.value])),
     db: Session = Depends(get_db),
 ) -> dict:
     """Update the candidate's status for one of their own offers."""
@@ -173,14 +158,14 @@ def update_candidate_offer_status(
         )
 
     previous_status = offer.candidate_status
-    offer.candidate_status = payload.candidate_status
+    offer.candidate_status = payload.candidate_status.value
 
     record_audit_log(
         db=db,
         offer_id=offer.id,
         actor_id=current_user.id,
-        action="CANDIDATE_STATUS_UPDATED",
-        details=f"Candidate status changed from '{previous_status}' to '{payload.candidate_status}'.",
+        action=AuditAction.CANDIDATE_STATUS_UPDATED.value,
+        details=f"Candidate status changed from '{previous_status}' to '{offer.candidate_status}'.",
     )
 
     db.commit()
@@ -191,7 +176,7 @@ def update_candidate_offer_status(
 @router.patch("/consent")
 def toggle_compensation_consent(
     payload: Optional[ConsentUpdate] = None,
-    current_user: User = Depends(require_role(["candidate"])),
+    current_user: User = Depends(require_role([UserRole.CANDIDATE.value])),
     db: Session = Depends(get_db),
 ) -> dict:
     """Toggle or explicitly set the candidate's compensation sharing consent."""

@@ -12,12 +12,14 @@ from sqlalchemy.orm import sessionmaker
 
 from app.database import Base, get_db
 from app.main import app
+from app.routers.verification import invalidate_transparency_cache
 from app.seed import DEMO_PASSWORD, seed_demo_data
 
 
 @pytest.fixture()
 def client(tmp_path: Path):
     """Provide a FastAPI TestClient backed by an isolated temporary SQLite database."""
+    invalidate_transparency_cache()
     db_file = tmp_path / "test_offertrust.db"
     engine = create_engine(
         f"sqlite:///{db_file}",

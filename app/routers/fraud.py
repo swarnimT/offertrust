@@ -1,46 +1,16 @@
 """Fraud reporting, admin review/blacklisting, and appeal endpoints."""
 
-from typing import Literal, Optional
-
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, require_role
 from app.database import get_db
-from app.models import FraudReport, Offer, User
+from app.models import AuditAction, FraudReport, FraudStatus, Offer, User, UserRole
 from app.routers import record_audit_log
+from app.schemas import FraudAppealRequest, FraudReportCreate, FraudReviewRequest
 
 router = APIRouter(prefix="/api/fraud", tags=["Fraud & Governance"])
-
-
-class FraudReportCreate(BaseModel):
-    """Payload for submitting a fraud or misrepresentation report."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    offer_id: int
-    reason: str = Field(..., min_length=3, max_length=255)
-    evidence_text: str = Field(..., min_length=3, max_length=2000)
-    target_user_id: Optional[int] = None
-
-
-class FraudReviewRequest(BaseModel):
-    """Payload for Admin review of a fraud report."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    status: Literal["Blacklisted", "Dismissed"]
-    admin_decision_reason: str = Field(..., min_length=3, max_length=2000)
-
-
-class FraudAppealRequest(BaseModel):
-    """Payload for a flagged user to appeal a fraud report decision."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    appeal_text: str = Field(..., min_length=3, max_length=2000)
 
 
 def _serialize_report(report: FraudReport) -> dict:
@@ -78,7 +48,7 @@ def submit_fraud_report(
                 detail="Target user not found",
             )
         target_user_id = target_user.id
-    elif current_user.role == "hr":
+    elif current_user.role == UserRole.HR.value:
         target_user_id = offer.candidate_id
     else:
         target_user_id = offer.hr_id if offer.hr_id is not None else offer.candidate_id
@@ -89,7 +59,7 @@ def submit_fraud_report(
         target_user_id=target_user_id,
         reason=payload.reason.strip(),
         evidence_text=payload.evidence_text.strip(),
-        status="Pending",
+        status=FraudStatus.PENDING.value,
     )
     db.add(report)
     db.flush()
@@ -98,7 +68,7 @@ def submit_fraud_report(
         db=db,
         offer_id=offer.id,
         actor_id=current_user.id,
-        action="FRAUD_REPORTED",
+        action=AuditAction.FRAUD_REPORTED.value,
         details=f"Fraud report #{report.id} filed by {current_user.email}: {report.reason}",
     )
 
@@ -111,7 +81,7 @@ def submit_fraud_report(
 def list_fraud_reports(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
-    current_user: User = Depends(require_role(["admin"])),
+    current_user: User = Depends(require_role([UserRole.ADMIN.value])),
     db: Session = Depends(get_db),
 ) -> list[dict]:
     """Return paginated fraud reports for Admin review."""
@@ -128,7 +98,7 @@ def list_fraud_reports(
 def review_fraud_report(
     report_id: int,
     payload: FraudReviewRequest,
-    current_user: User = Depends(require_role(["admin"])),
+    current_user: User = Depends(require_role([UserRole.ADMIN.value])),
     db: Session = Depends(get_db),
 ) -> dict:
     """Admin-only endpoint to blacklist a target user or dismiss a fraud report."""
@@ -143,20 +113,25 @@ def review_fraud_report(
     if report is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Fraud report not found")
 
-    report.status = payload.status
+    report.status = payload.status.value
     report.admin_decision_reason = decision_reason
 
-    if payload.status == "Blacklisted":
+    if payload.status == FraudStatus.BLACKLISTED:
         target_user = db.get(User, report.target_user_id)
         if target_user is not None:
             target_user.is_blacklisted = True
 
+    action = (
+        AuditAction.FRAUD_REPORT_BLACKLISTED.value
+        if payload.status == FraudStatus.BLACKLISTED
+        else AuditAction.FRAUD_REPORT_DISMISSED.value
+    )
     record_audit_log(
         db=db,
         offer_id=report.offer_id,
         actor_id=current_user.id,
-        action=f"FRAUD_REPORT_{payload.status.upper()}",
-        details=f"Admin ({current_user.email}) marked report #{report.id} as {payload.status}: {decision_reason}",
+        action=action,
+        details=f"Admin ({current_user.email}) marked report #{report.id} as {report.status}: {decision_reason}",
     )
 
     db.commit()
@@ -189,13 +164,13 @@ def appeal_fraud_report(
         )
 
     report.appeal_text = appeal_text
-    report.status = "Appealed"
+    report.status = FraudStatus.APPEALED.value
 
     record_audit_log(
         db=db,
         offer_id=report.offer_id,
         actor_id=current_user.id,
-        action="FRAUD_APPEAL_SUBMITTED",
+        action=AuditAction.FRAUD_APPEAL_SUBMITTED.value,
         details=f"User ({current_user.email}) submitted an appeal for report #{report.id}.",
     )
 

@@ -273,7 +273,7 @@ class TestTamperedJWT:
             "role": "admin",
             "exp": datetime.now(timezone.utc) + timedelta(hours=1),
         }
-        fake_token = pyjwt.encode(fake_payload, "wrong-secret-key", algorithm="HS256")
+        fake_token = pyjwt.encode(fake_payload, "wrong-secret-key-at-least-32-bytes", algorithm="HS256")
         resp = client.get(
             "/api/fraud/reports",
             headers={"Authorization": f"Bearer {fake_token}"},

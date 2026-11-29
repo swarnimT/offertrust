@@ -2,46 +2,25 @@
 
 import os
 from datetime import datetime, timedelta, timezone
-from typing import Callable, Literal, Optional
+from typing import Callable, Optional
 
 import bcrypt
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import User
+from app.models import User, UserRole
+from app.schemas import LoginRequest, RegisterRequest
 
-SECRET_KEY = os.getenv("SECRET_KEY", "dev-fallback-key-change-in-prod")
+SECRET_KEY = os.getenv("SECRET_KEY", "dev-fallback-key-change-in-prod!")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 24
 
 security = HTTPBearer(auto_error=False)
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
-
-
-class RegisterRequest(BaseModel):
-    """Payload for user registration."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    name: str = Field(..., min_length=2, max_length=120)
-    email: str = Field(..., min_length=5, max_length=255)
-    password: str = Field(..., min_length=6, max_length=128)
-    role: Literal["candidate", "hr"] = "candidate"
-    company_name: Optional[str] = Field(default=None, max_length=255)
-
-
-class LoginRequest(BaseModel):
-    """Payload for user login."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    email: str = Field(..., min_length=3, max_length=255)
-    password: str = Field(..., min_length=1, max_length=128)
 
 
 def hash_password(password: str) -> str:
@@ -147,7 +126,7 @@ def require_role(allowed_roles: list[str]) -> Callable[[User], User]:
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> dict:
     """Register a new candidate or HR user and return an access token."""
-    if payload.role not in ("candidate", "hr"):
+    if payload.role not in (UserRole.CANDIDATE.value, UserRole.HR.value):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Registration is restricted to candidate and hr roles",
@@ -168,7 +147,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> dict:
         )
 
     company = payload.company_name.strip() if payload.company_name else None
-    if payload.role == "hr" and not company:
+    if payload.role == UserRole.HR.value and not company:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Company name is required for HR registration",

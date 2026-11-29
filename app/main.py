@@ -1,5 +1,6 @@
 """FastAPI application entrypoint for OfferTrust."""
 
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,6 +16,12 @@ from app.database import Base, SessionLocal, engine
 from app.routers import candidate, fraud, hr, verification
 from app.seed import seed_demo_data
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("offertrust")
+
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
@@ -25,6 +32,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     db = SessionLocal()
     try:
         seed_demo_data(db)
+        logger.info("OfferTrust database initialized and demo data verified.")
     finally:
         db.close()
     yield
@@ -48,16 +56,28 @@ app.add_middleware(
 
 
 @app.middleware("http")
-async def security_headers_middleware(
+async def security_and_cache_headers_middleware(
     request: Request,
     call_next: Callable[[Request], Awaitable[Response]],
 ) -> Response:
-    """Attach hardening headers to every HTTP response."""
+    """Attach security headers to every response and cache headers to static assets."""
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-XSS-Protection"] = "1; mode=block"
+    if request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "public, max-age=3600"
     return response
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Log unhandled exceptions internally and return a safe JSON 500 response."""
+    logger.exception("Unhandled error processing %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error"},
+    )
 
 
 app.include_router(auth_router)

@@ -32,7 +32,9 @@ function showAlert(message, type = "info") {
     warning: "bg-amber-50 text-amber-900 border-amber-300",
     info: "bg-indigo-50 text-indigo-900 border-indigo-300",
   };
-  els.alertBanner.setAttribute("role", type === "error" || type === "warning" ? "alert" : "status");
+  const isUrgent = type === "error" || type === "warning";
+  els.alertBanner.setAttribute("role", isUrgent ? "alert" : "status");
+  els.alertBanner.setAttribute("aria-live", isUrgent ? "assertive" : "polite");
   els.alertBanner.className = `rounded-lg p-4 border text-sm font-medium ${styles[type] || styles.info}`;
   els.alertBanner.textContent = message;
   els.alertBanner.classList.remove("hidden");
@@ -104,6 +106,7 @@ function clearSession() {
 function updateNavButtons() {
   document.querySelectorAll(".nav-tab-btn").forEach((btn) => {
     const isActive = btn.dataset.tab === state.activeTab;
+    btn.setAttribute("aria-pressed", String(isActive));
     if (isActive) {
       btn.setAttribute("aria-current", "page");
       btn.className =

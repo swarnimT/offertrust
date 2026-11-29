@@ -1,12 +1,64 @@
-"""SQLAlchemy ORM models for OfferTrust."""
+"""SQLAlchemy ORM models and domain enums for OfferTrust."""
 
 from datetime import datetime, timezone
+from enum import Enum
 from typing import Optional
 
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+
+
+class UserRole(str, Enum):
+    """Allowed user roles in OfferTrust."""
+
+    CANDIDATE = "candidate"
+    HR = "hr"
+    ADMIN = "admin"
+
+
+class CandidateStatus(str, Enum):
+    """Candidate lifecycle states for an offer."""
+
+    OFFERED = "Offered"
+    ACCEPTED = "Accepted"
+    DECLINED = "Declined"
+    WITHDRAWN = "Withdrawn"
+    JOINED = "Joined"
+
+
+class VerificationStatus(str, Enum):
+    """Verification states for an offer."""
+
+    PENDING = "Pending Verification"
+    VERIFIED = "Verified"
+    REJECTED = "Rejected"
+    EXPIRED = "Expired"
+
+
+class FraudStatus(str, Enum):
+    """Lifecycle states for a fraud report."""
+
+    PENDING = "Pending"
+    BLACKLISTED = "Blacklisted"
+    DISMISSED = "Dismissed"
+    APPEALED = "Appealed"
+
+
+class AuditAction(str, Enum):
+    """Standardized action identifiers for the immutable audit trail."""
+
+    OFFER_UPLOADED = "OFFER_UPLOADED"
+    DUPLICATE_OFFER_DETECTED = "DUPLICATE_OFFER_DETECTED"
+    CANDIDATE_STATUS_UPDATED = "CANDIDATE_STATUS_UPDATED"
+    OFFER_ISSUED = "OFFER_ISSUED"
+    OFFER_VERIFIED = "OFFER_VERIFIED"
+    OFFER_REJECTED = "OFFER_REJECTED"
+    FRAUD_REPORTED = "FRAUD_REPORTED"
+    FRAUD_REPORT_BLACKLISTED = "FRAUD_REPORT_BLACKLISTED"
+    FRAUD_REPORT_DISMISSED = "FRAUD_REPORT_DISMISSED"
+    FRAUD_APPEAL_SUBMITTED = "FRAUD_APPEAL_SUBMITTED"
 
 
 class User(Base):
@@ -18,7 +70,9 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    role: Mapped[str] = mapped_column(String(32), nullable=False, default="candidate")
+    role: Mapped[str] = mapped_column(
+        String(32), nullable=False, default=UserRole.CANDIDATE.value
+    )
     company_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     is_verified_org: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_blacklisted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -55,8 +109,14 @@ class Offer(Base):
 
     __tablename__ = "offers"
     __table_args__ = (
+        Index("ix_offer_dup_check", "candidate_id", "company_name", "role_title"),
         Index("ix_offers_candidate_status", "candidate_id", "candidate_status"),
-        Index("ix_offers_verification_company_role", "verification_status", "company_name", "role_title"),
+        Index(
+            "ix_offers_verification_company_role",
+            "verification_status",
+            "company_name",
+            "role_title",
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -72,9 +132,11 @@ class Offer(Base):
     ctc: Mapped[float] = mapped_column(Float, nullable=False)
     fixed_pay: Mapped[float] = mapped_column(Float, nullable=False)
     variable_pay: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
-    candidate_status: Mapped[str] = mapped_column(String(32), nullable=False, default="Offered")
+    candidate_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default=CandidateStatus.OFFERED.value
+    )
     verification_status: Mapped[str] = mapped_column(
-        String(32), nullable=False, default="Pending Verification"
+        String(32), nullable=False, default=VerificationStatus.PENDING.value
     )
     document_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     file_name: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -150,7 +212,9 @@ class FraudReport(Base):
     )
     reason: Mapped[str] = mapped_column(String(255), nullable=False)
     evidence_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    status: Mapped[str] = mapped_column(String(32), nullable=False, default="Pending")
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default=FraudStatus.PENDING.value
+    )
     admin_decision_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     appeal_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
